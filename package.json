@@ -1,0 +1,42 @@
+{
+  "name": "myskill-clone",
+  "version": "1.0.0",
+  "description": "A comprehensive MySkill clone with modern web technologies",
+  "private": true,
+  "workspaces": [
+    "client",
+    "server"
+  ],
+  "scripts": {
+    "dev": "concurrently \"npm run server:dev\" \"npm run client:dev\"",
+    "client:dev": "cd client && npm run dev",
+    "server:dev": "cd server && npm run dev",
+    "client:build": "cd client && npm run build",
+    "server:build": "cd server && npm run build",
+    "install:all": "npm install && npm run install:client && npm run install:server",
+    "install:client": "cd client && npm install",
+    "install:server": "cd server && npm install",
+    "db:generate": "cd server && npx prisma generate",
+    "db:migrate": "cd server && npx prisma migrate dev",
+    "db:studio": "cd server && npx prisma studio",
+    "test": "npm run test:client && npm run test:server",
+    "test:client": "cd client && npm run test",
+    "test:server": "cd server && npm run test"
+  },
+  "devDependencies": {
+    "concurrently": "^8.2.2"
+  },
+  "keywords": [
+    "e-learning",
+    "bootcamp",
+    "mentoring",
+    "certification",
+    "react",
+    "nodejs",
+    "express",
+    "postgresql",
+    "tailwindcss"
+  ],
+  "author": "Your Name",
+  "license": "MIT"
+}

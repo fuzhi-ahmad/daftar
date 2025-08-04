@@ -1,0 +1,380 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  USER
+  MENTOR
+  ADMIN
+}
+
+enum CourseLevel {
+  BEGINNER
+  INTERMEDIATE
+  ADVANCED
+}
+
+enum CourseStatus {
+  DRAFT
+  PUBLISHED
+  ARCHIVED
+}
+
+enum EnrollmentStatus {
+  ACTIVE
+  COMPLETED
+  CANCELLED
+}
+
+enum PaymentStatus {
+  PENDING
+  COMPLETED
+  FAILED
+  REFUNDED
+}
+
+enum MentoringStatus {
+  SCHEDULED
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+}
+
+model User {
+  id                String    @id @default(cuid())
+  email             String    @unique
+  name              String
+  password          String?
+  avatar            String?
+  bio               String?
+  phone             String?
+  dateOfBirth       DateTime?
+  role              UserRole  @default(USER)
+  isEmailVerified   Boolean   @default(false)
+  emailVerifiedAt   DateTime?
+  googleId          String?   @unique
+  facebookId        String?   @unique
+  lastLoginAt       DateTime?
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  // Relationships
+  enrollments       Enrollment[]
+  coursesCreated    Course[]        @relation("CourseInstructor")
+  bootcampsCreated  Bootcamp[]      @relation("BootcampInstructor")
+  mentoringAsUser   MentoringSession[] @relation("MentoringUser")
+  mentoringAsMentor MentoringSession[] @relation("MentoringMentor")
+  discussions       Discussion[]
+  comments          Comment[]
+  reviews           Review[]
+  payments          Payment[]
+  certificates      Certificate[]
+  cvReviews         CVReview[]
+
+  @@map("users")
+}
+
+model Category {
+  id          String   @id @default(cuid())
+  name        String   @unique
+  slug        String   @unique
+  description String?
+  icon        String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  // Relationships
+  courses   Course[]
+  bootcamps Bootcamp[]
+
+  @@map("categories")
+}
+
+model Course {
+  id          String        @id @default(cuid())
+  title       String
+  slug        String        @unique
+  description String
+  thumbnail   String?
+  trailer     String?
+  price       Float
+  level       CourseLevel
+  status      CourseStatus  @default(DRAFT)
+  duration    Int? // in minutes
+  rating      Float?        @default(0)
+  totalRating Int           @default(0)
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+
+  // Foreign keys
+  instructorId String
+  categoryId   String
+
+  // Relationships
+  instructor   User         @relation("CourseInstructor", fields: [instructorId], references: [id], onDelete: Cascade)
+  category     Category     @relation(fields: [categoryId], references: [id])
+  modules      Module[]
+  enrollments  Enrollment[]
+  reviews      Review[]
+
+  @@map("courses")
+}
+
+model Module {
+  id          String   @id @default(cuid())
+  title       String
+  description String?
+  order       Int
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  // Foreign keys
+  courseId String
+
+  // Relationships
+  course  Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  lessons Lesson[]
+
+  @@map("modules")
+}
+
+model Lesson {
+  id          String   @id @default(cuid())
+  title       String
+  description String?
+  content     String? // Text content or notes
+  videoUrl    String?
+  duration    Int? // in seconds
+  order       Int
+  isFree      Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  // Foreign keys
+  moduleId String
+
+  // Relationships
+  module            Module             @relation(fields: [moduleId], references: [id], onDelete: Cascade)
+  lessonCompletions LessonCompletion[]
+
+  @@map("lessons")
+}
+
+model Bootcamp {
+  id            String        @id @default(cuid())
+  title         String
+  slug          String        @unique
+  description   String
+  thumbnail     String?
+  price         Float
+  startDate     DateTime
+  endDate       DateTime
+  maxParticipants Int
+  currentParticipants Int       @default(0)
+  status        CourseStatus  @default(DRAFT)
+  syllabus      String? // JSON or markdown
+  requirements  String? // JSON array
+  benefits      String? // JSON array
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+
+  // Foreign keys
+  instructorId String
+  categoryId   String
+
+  // Relationships
+  instructor  User         @relation("BootcampInstructor", fields: [instructorId], references: [id], onDelete: Cascade)
+  category    Category     @relation(fields: [categoryId], references: [id])
+  enrollments Enrollment[]
+  reviews     Review[]
+
+  @@map("bootcamps")
+}
+
+model Enrollment {
+  id              String           @id @default(cuid())
+  status          EnrollmentStatus @default(ACTIVE)
+  progress        Float            @default(0) // percentage 0-100
+  enrolledAt      DateTime         @default(now())
+  completedAt     DateTime?
+  certificateUrl  String?
+
+  // Foreign keys
+  userId     String
+  courseId   String?
+  bootcampId String?
+
+  // Relationships
+  user              User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  course            Course?            @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  bootcamp          Bootcamp?          @relation(fields: [bootcampId], references: [id], onDelete: Cascade)
+  lessonCompletions LessonCompletion[]
+
+  @@unique([userId, courseId])
+  @@unique([userId, bootcampId])
+  @@map("enrollments")
+}
+
+model LessonCompletion {
+  id          String   @id @default(cuid())
+  completedAt DateTime @default(now())
+
+  // Foreign keys
+  enrollmentId String
+  lessonId     String
+
+  // Relationships
+  enrollment Enrollment @relation(fields: [enrollmentId], references: [id], onDelete: Cascade)
+  lesson     Lesson     @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+
+  @@unique([enrollmentId, lessonId])
+  @@map("lesson_completions")
+}
+
+model MentoringSession {
+  id          String           @id @default(cuid())
+  title       String
+  description String?
+  scheduledAt DateTime
+  duration    Int              @default(60) // in minutes
+  status      MentoringStatus  @default(SCHEDULED)
+  price       Float
+  meetingUrl  String?
+  notes       String?
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+
+  // Foreign keys
+  userId   String
+  mentorId String
+
+  // Relationships
+  user   User @relation("MentoringUser", fields: [userId], references: [id], onDelete: Cascade)
+  mentor User @relation("MentoringMentor", fields: [mentorId], references: [id], onDelete: Cascade)
+
+  @@map("mentoring_sessions")
+}
+
+model CVReview {
+  id          String   @id @default(cuid())
+  cvUrl       String
+  feedback    String?
+  rating      Int? // 1-5
+  isCompleted Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  // Foreign keys
+  userId String
+
+  // Relationships
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("cv_reviews")
+}
+
+model Discussion {
+  id        String   @id @default(cuid())
+  title     String
+  content   String
+  views     Int      @default(0)
+  likes     Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Foreign keys
+  authorId String
+
+  // Relationships
+  author   User      @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  comments Comment[]
+
+  @@map("discussions")
+}
+
+model Comment {
+  id        String   @id @default(cuid())
+  content   String
+  likes     Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Foreign keys
+  authorId     String
+  discussionId String
+  parentId     String? // for nested comments
+
+  // Relationships
+  author     User       @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  discussion Discussion @relation(fields: [discussionId], references: [id], onDelete: Cascade)
+  parent     Comment?   @relation("CommentReplies", fields: [parentId], references: [id])
+  replies    Comment[]  @relation("CommentReplies")
+
+  @@map("comments")
+}
+
+model Review {
+  id        String   @id @default(cuid())
+  rating    Int // 1-5
+  content   String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Foreign keys
+  userId     String
+  courseId   String?
+  bootcampId String?
+
+  // Relationships
+  user     User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  course   Course?   @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  bootcamp Bootcamp? @relation(fields: [bootcampId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, courseId])
+  @@unique([userId, bootcampId])
+  @@map("reviews")
+}
+
+model Payment {
+  id            String        @id @default(cuid())
+  amount        Float
+  currency      String        @default("IDR")
+  status        PaymentStatus @default(PENDING)
+  paymentMethod String?
+  stripePaymentIntentId String?
+  metadata      String? // JSON
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+
+  // Foreign keys
+  userId String
+
+  // Relationships
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("payments")
+}
+
+model Certificate {
+  id          String   @id @default(cuid())
+  title       String
+  description String?
+  fileUrl     String
+  issuedAt    DateTime @default(now())
+
+  // Foreign keys
+  userId String
+
+  // Relationships
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("certificates")
+}
